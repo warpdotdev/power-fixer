@@ -2,11 +2,11 @@
 
 A keyboard-driven TUI (Terminal User Interface) for high-velocity GitHub issue triage, powered by Warp's Cloud Agents.
 
-Quick setup guide: [`warpdotdev/power-fixer-setup`](https://github.com/warpdotdev/power-fixer-setup)
-
 > 🎨 **Vibe coded by [@zachlloyd](https://github.com/zachlloyd)**
 
 ## Quick Start
+
+Quick setup guide: [`warpdotdev/power-fixer-setup`](https://github.com/warpdotdev/power-fixer-setup)
 
 ### Prerequisites
 - **Rust** - Install via [rustup](https://rustup.rs/)
