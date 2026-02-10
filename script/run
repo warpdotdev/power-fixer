@@ -1,0 +1,88 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Builds and runs the PowerFixer TUI from source."
+    echo ""
+    echo "Options:"
+    echo "  --local              Connect to localhost:3001"
+    echo "  --server URL         Connect to a custom server URL (for example, Cloud Run + IAP)"
+    echo "  --theme MODE         Color theme: light, dark, or auto (default: auto)"
+    echo "  --help               Show this help message"
+    echo ""
+    echo "Examples:"
+    echo "  $0"
+    echo "  $0 --local"
+    echo "  POWERFIXER_SERVER_URL=https://your-service-xyz-uc.a.run.app $0"
+    echo "  POWERFIXER_GCP_PROJECT=your-gcp-project $0"
+    echo "  $0 --server https://your-service-xyz-uc.a.run.app"
+}
+
+SERVER_URL=""
+THEME=""
+LOCAL=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --local)
+            LOCAL=true
+            shift
+            ;;
+        --server)
+            SERVER_URL="$2"
+            shift 2
+            ;;
+        --theme)
+            THEME="$2"
+            shift 2
+            ;;
+        --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1"
+            usage
+            exit 1
+            ;;
+    esac
+done
+
+if [ -f .env ]; then
+    export $(grep -v '^#' .env | xargs)
+fi
+
+GCP_PROJECT="${POWERFIXER_GCP_PROJECT:-}"
+SLACK_SECRET_NAME="${POWERFIXER_SLACK_SECRET_NAME:-powerfixer-slack-bot-token}"
+
+if [ -z "${SLACK_BOT_TOKEN:-}" ] && [ -n "$GCP_PROJECT" ] && command -v gcloud >/dev/null 2>&1; then
+    SLACK_BOT_TOKEN="$(gcloud secrets versions access latest --secret="$SLACK_SECRET_NAME" --project="$GCP_PROJECT" 2>/dev/null || true)"
+    if [ -n "$SLACK_BOT_TOKEN" ]; then
+        export SLACK_BOT_TOKEN
+        echo "Loaded SLACK_BOT_TOKEN from gcloud secret '$SLACK_SECRET_NAME' in project '$GCP_PROJECT'."
+    fi
+fi
+
+echo "Building PowerFixer..."
+cargo build --release
+
+echo "Starting PowerFixer TUI..."
+
+ARGS=()
+if [ "$LOCAL" = true ]; then
+    ARGS+=("--local")
+    echo "Connecting to: localhost:3001"
+elif [ -n "$SERVER_URL" ]; then
+    ARGS+=("--server" "$SERVER_URL")
+    echo "Connecting to: $SERVER_URL"
+else
+    echo "Connecting to GCP server configuration via POWERFIXER_SERVER_URL/defaults"
+fi
+
+if [ -n "$THEME" ]; then
+    ARGS+=("--theme" "$THEME")
+fi
+
+exec ./target/release/power-fixer "${ARGS[@]}"
